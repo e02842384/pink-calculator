@@ -1,0 +1,81 @@
+<!doctype html><html lang="ar"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;font-family:sans-serif}
+html,body{height:100%}
+body{background:#ffd6e7;display:flex;flex-direction:column;padding:16px;gap:12px;direction:ltr;color:#6b1039}
+#screen{flex:1;min-height:120px;background:#fff5f9;border-radius:32px;padding:20px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;box-shadow:inset 0 3px 12px #f3a6c455;overflow:hidden}
+#expr{font-size:28px;word-break:break-all;text-align:right;min-height:34px}
+#out{font-size:46px;font-weight:700;color:#d6246e;word-break:break-word;text-align:right;margin-top:8px}
+#out.msg{font-size:28px;line-height:1.6;direction:rtl;align-self:stretch;text-align:center}
+.g{display:grid;gap:8px;grid-template-columns:repeat(4,1fr)}
+.s{grid-template-columns:repeat(5,1fr)}
+button{border:0;border-radius:20px;height:8.2vh;font-size:24px;background:#fff;color:#8a1650;box-shadow:0 4px 0 #f3a6c4}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #f3a6c4}
+.s button{height:5.6vh;font-size:17px;border-radius:14px;background:#ffe9f2}
+.op{background:#ff6fa8;color:#fff;box-shadow:0 4px 0 #d94b85}
+.eq{background:#d6246e;color:#fff;box-shadow:0 4px 0 #99134b}
+</style></head><body>
+<div id="screen"><div id="expr"></div><div id="out">0</div></div>
+<div class="g s" id="sci"></div><div class="g" id="pad"></div>
+<script>
+const sci=['sin','cos','tan','log','ln','√','x²','^','!','1/x','(',')','π','e','±'];
+const pad=['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','00','0','.','='];
+let s='',done=false;
+function calc(src){
+  let i=0;const eat=c=>src.startsWith(c,i)?(i+=c.length,true):false;
+  const rad=d=>d*Math.PI/180;
+  const F={sin:x=>Math.sin(rad(x)),cos:x=>Math.cos(rad(x)),tan:x=>Math.abs(x%180)===90?NaN:Math.tan(rad(x)),log:Math.log10,ln:Math.log,'√':Math.sqrt};
+  function add(){let v=mul();for(;;){if(eat('+'))v+=mul();else if(eat('−'))v-=mul();else return v}}
+  function mul(){let v=un();for(;;){if(eat('×'))v*=un();else if(eat('÷'))v/=un();else if(i<src.length&&/[\d(πesctl√]/.test(src[i]))v*=un();else return v}}
+  function un(){return eat('−')?-un():pow()}
+  function pow(){let v=post();return eat('^')?Math.pow(v,un()):v}
+  function post(){let v=atom();for(;;){if(eat('%'))v/=100;else if(eat('!'))v=fact(v);else if(eat('²'))v*=v;else return v}}
+  function fact(n){if(n<0||n%1||n>170)return NaN;let r=1;for(;n>1;n--)r*=n;return r}
+  function atom(){
+    for(const k in F)if(eat(k))return F[k](atom());
+    if(eat('(')){const v=add();eat(')');return v}
+    if(eat('π'))return Math.PI;if(eat('e'))return Math.E;
+    const m=/^(\d+\.?\d*|\.\d+)(E[+-]?\d+)?/.exec(src.slice(i));
+    if(!m)throw 0;i+=m[0].length;return +m[0];
+  }
+  const v=add();if(i<src.length||!isFinite(v))throw 0;
+  return +v.toPrecision(12);
+}
+const show=v=>String(v).replace('e','E').replace(/-(?=\d)/g,(m,o,t)=>t[o-1]==='E'?m:'−');
+function egg(x){
+  if(x==='2÷1')return 'مش رجولة';
+  if(x==='7×6')return 'براء أحب من يرى حبا كبيرا واختيار';
+}
+function press(k){
+  const out=document.getElementById('out');
+  if(k==='='){
+    if(!s)return;
+    out.className='';
+    const m=egg(s);
+    if(m){out.textContent=m;out.className='msg'}
+    else try{out.textContent=show(calc(s))}catch(_){out.textContent='خطأ'}
+    done=true;
+  }else{
+    if(done){
+      const op=['+','−','×','÷','^','%','!','x²','1/x','±'].includes(k);
+      if(op&&!out.className&&out.textContent!=='خطأ'){s=out.textContent;if(s[0]==='−'||s.includes('E'))s='('+s+')'}
+      else if(k!=='⌫')s='';
+      done=false;out.textContent='0';out.className='';
+    }
+    if(k==='C'){s='';out.textContent='0'}
+    else if(k==='⌫')s=s.replace(/(sin\(|cos\(|tan\(|log\(|ln\(|√\(|.)$/,'');
+    else if(['sin','cos','tan','log','ln','√'].includes(k))s+=k+'(';
+    else if(k==='x²')s+='²';
+    else if(k==='1/x'){if(s)s='1÷('+s+')'}
+    else if(k==='±'){if(s)s=s.startsWith('−(')&&s.endsWith(')')?s.slice(2,-1):'−('+s+')'}
+    else s+=k;
+  }
+  document.getElementById('expr').textContent=s;
+}
+if(typeof document!=='undefined')for(const [id,keys] of [['sci',sci],['pad',pad]])for(const k of keys){
+  const b=document.createElement('button');b.textContent=k;b.onclick=()=>press(k);
+  if('÷×−+%'.includes(k)&&id==='pad')b.className='op';if(k==='=')b.className='eq';
+  document.getElementById(id).appendChild(b);
+}
+</script></body></html>
